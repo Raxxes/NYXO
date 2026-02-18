@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Purple Neon Player</title>
+
+<link rel="manifest" href="manifest.json">
+
+<style>
+:root{
+ --bg:#0F0F1B;
+ --primary:#6C2BD9;
+ --neon:#9F5CFF;
+ --card:#1A1A2E;
+}
+
+body{
+ margin:0;
+ font-family:Arial;
+ background:var(--bg);
+ color:white;
+ animation:fadeIn 1s ease-in;
+}
+
+@keyframes fadeIn{
+ from{opacity:0;}
+ to{opacity:1;}
+}
+
+header{
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+ padding:15px;
+ background:#141428;
+ box-shadow:0 0 15px var(--primary);
+}
+
+.logo{
+ color:var(--neon);
+ font-weight:bold;
+ text-shadow:0 0 10px var(--neon);
+}
+
+.container{
+ max-width:500px;
+ margin:auto;
+ padding:15px;
+}
+
+.section{display:none;}
+.active{display:block;}
+
+.card{
+ background:var(--card);
+ padding:12px;
+ border-radius:10px;
+ margin-bottom:12px;
+ box-shadow:0 0 15px rgba(159,92,255,0.3);
+ transition:.3s;
+}
+
+.card:hover{
+ box-shadow:0 0 20px var(--neon);
+}
+
+input{
+ width:100%;
+ padding:8px;
+ margin-bottom:8px;
+ border:none;
+ border-radius:6px;
+}
+
+button{
+ width:100%;
+ padding:8px;
+ background:var(--primary);
+ border:none;
+ color:white;
+ border-radius:6px;
+ margin-top:5px;
+ cursor:pointer;
+ transition:.3s;
+}
+
+button:hover{
+ background:var(--neon);
+ box-shadow:0 0 10px var(--neon);
+}
+
+video{width:100%;border-radius:10px;}
+
+.grid{
+ display:grid;
+ grid-template-columns:1fr 1fr;
+ gap:8px;
+}
+
+.thumb{
+ background:#222;
+ padding:6px;
+ border-radius:8px;
+ cursor:pointer;
+ transition:.3s;
+}
+
+.thumb:hover{
+ transform:scale(1.05);
+ box-shadow:0 0 10px var(--neon);
+}
+
+.thumb img{
+ width:100%;
+ border-radius:6px;
+}
+
+/* Switch */
+.switch{position:relative;width:80px;height:30px;}
+.switch input{display:none;}
+.slider{
+ position:absolute;
+ background:#333;
+ width:100%;height:100%;
+ border-radius:20px;
+}
+.slider:before{
+ content:"Offline";
+ position:absolute;
+ left:3px;top:3px;
+ height:24px;width:40px;
+ background:var(--primary);
+ border-radius:20px;
+ font-size:10px;
+ display:flex;align-items:center;justify-content:center;
+ transition:.3s;
+}
+input:checked + .slider:before{
+ transform:translateX(34px);
+ content:"Online";
+ background:var(--neon);
+}
+</style>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#00ffff">
+</head>
+<body>
+
+<header>
+
+ <div class="logo">NYXO</div>
+ <label class="switch">
+  <input type="checkbox" id="modeToggle">
+  <span class="slider"></span>
+ </label>
+   <button id="installBtn" style="display:none;">Install App</button>
+</header>
+
+<div class="container">
+
+<!-- OFFLINE -->
+<div id="offline" class="section active">
+ <div class="card">
+  <h3>Offline Mode</h3>
+  <input type="file" id="fileInput" accept="video/*,audio/*">
+  <video id="offlinePlayer" controls></video>
+ </div>
+</div>
+
+<!-- ONLINE -->
+<div id="online" class="section">
+ <div class="card">
+  <input type="text" id="searchInput" placeholder="Search YouTube">
+  <button onclick="searchYouTube()">Search</button>
+ </div>
+
+ <div id="results" class="grid"></div>
+
+ <div class="card">
+   <h4>Player</h4>
+   <div id="player"></div>
+ </div>
+</div>
+
+</div>
+
+
+<script>
+const API_KEY = "AIzaSyBv60E5M50-8Q6J-E01AlMEHfzaGSH0PuU";
+
+const toggle=document.getElementById("modeToggle");
+const offline=document.getElementById("offline");
+const online=document.getElementById("online");
+
+toggle.addEventListener("change",function(){
+ if(this.checked){
+   offline.classList.remove("active");
+   online.classList.add("active");
+ }else{
+   online.classList.remove("active");
+   offline.classList.add("active");
+ }
+});
+
+document.getElementById("fileInput")
+.addEventListener("change",function(e){
+ const file=e.target.files[0];
+ const url=URL.createObjectURL(file);
+ document.getElementById("offlinePlayer").src=url;
+});
+
+async function searchYouTube(){
+ const query=document.getElementById("searchInput").value;
+
+ const res=await fetch(
+  `https://www.googleapis.com/youtube/v3/search?part=snippet&q=${query}&type=video&maxResults=6&key=${API_KEY}`
+ );
+
+ const data=await res.json();
+ const results=document.getElementById("results");
+ results.innerHTML="";
+
+ data.items.forEach(item=>{
+   results.innerHTML+=`
+   <div class="thumb" onclick="playVideo('${item.id.videoId}')">
+     <img src="${item.snippet.thumbnails.medium.url}">
+     <p>${item.snippet.title}</p>
+   </div>
+   `;
+ });
+}
+
+function playVideo(id){
+ document.getElementById("player").innerHTML=
+ `<iframe width="100%" height="250"
+ src="https://www.youtube.com/embed/${id}"
+ frameborder="0" allowfullscreen></iframe>`;
+}
+
+/* PWA Service Worker */
+if("serviceWorker" in navigator){
+ navigator.serviceWorker.register("service-worker.js");
+}
+let deferredPrompt;
+
+window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    document.getElementById('installBtn').style.display = 'block';
+});
+
+document.getElementById('installBtn').addEventListener('click', () => {
+    document.getElementById('installBtn').style.display = 'none';
+    deferredPrompt.prompt();
+    deferredPrompt.userChoice.then((choiceResult) => {
+        if (choiceResult.outcome === 'accepted') {
+            console.log('User accepted install');
+        }
+        deferredPrompt = null;
+    });
+});
+</script>
+
+</body>
+</html>
